@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Create account')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('register')}"></header>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="auth-card">
+        <p class="eyebrow">Get Started</p>
+        <h1>Create account</h1>
+        <p class="muted">Register with your email to borrow books, reserve titles, and track due dates.</p>
+
+        <form th:action="@{/register}" th:object="${registerRequest}" method="post">
+            <label>Full name
+                <input th:field="*{name}" placeholder="e.g. Aarav Sharma" maxlength="120" required autocomplete="name">
+                <small class="field-error" th:errors="*{name}"></small>
+            </label>
+            <label>Email address
+                <input type="email" th:field="*{email}" placeholder="you@example.edu" maxlength="180" required autocomplete="email">
+                <small class="field-error" th:errors="*{email}"></small>
+            </label>
+            <label>Password
+                <input type="password" th:field="*{password}" minlength="8" placeholder="At least 8 characters" required autocomplete="new-password">
+                <small class="field-hint">Use at least 8 characters. Passwords are stored securely with BCrypt.</small>
+                <small class="field-error" th:errors="*{password}"></small>
+            </label>
+            <button class="btn primary full" type="submit">Create account</button>
+        </form>
+
+        <p class="muted small-text" style="margin-top:18px; margin-bottom:0;">
+            Already registered? <a th:href="@{/login}">Sign in here</a>
+        </p>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

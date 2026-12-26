@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head(${book.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('books')}"></header>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="breadcrumbs">
+        <a th:href="@{/books}">Catalogue</a>
+        <span>/</span>
+        <span th:text="${book.category.name}">Category</span>
+        <span>/</span>
+        <span th:text="${book.title}">Book</span>
+    </div>
+
+    <section class="detail">
+        <div class="detail-cover">
+            <img th:if="${book.coverImageUrl != null and !book.coverImageUrl.isBlank()}"
+                 th:src="${book.coverImageUrl}" th:alt="${'Cover of ' + book.title}" data-cover-img>
+            <div class="cover-fallback"
+                 th:classappend="${book.coverImageUrl != null and !book.coverImageUrl.isBlank()} ? ' hidden' : ''">
+                <span th:text="${#strings.toUpperCase(#strings.substring(book.title, 0, 1))}">B</span>
+            </div>
+        </div>
+
+        <div>
+            <p class="eyebrow" th:text="${book.category.name}">Category</p>
+            <h1 style="font-size:clamp(28px, 3.8vw, 40px);" th:text="${book.title}">Title</h1>
+            <p class="lead" th:text="${'by ' + book.author}">Author</p>
+
+            <div class="detail-meta-grid">
+                <div class="detail-meta-item">
+                    <span>ISBN</span>
+                    <strong class="mono" th:text="${book.isbn}">-</strong>
+                </div>
+                <div class="detail-meta-item">
+                    <span>Availability</span>
+                    <strong>
+                        <span class="pill"
+                              th:classappend="${book.availableQuantity > 0} ? ' ok' : ' warn'"
+                              th:text="${book.availableQuantity > 0 ? book.availableQuantity + ' of ' + book.totalQuantity + ' available' : 'Currently unavailable'}">Status</span>
+                    </strong>
+                </div>
+                <div class="detail-meta-item">
+                    <span>Loan period</span>
+                    <strong th:text="${borrowDays + ' days'}">14 days</strong>
+                </div>
+                <div class="detail-meta-item">
+                    <span>Overdue fine</span>
+                    <strong th:text="${'₹' + #numbers.formatDecimal(finePerDay, 1, 2) + ' / day'}">₹5.00 / day</strong>
+                </div>
+            </div>
+
+            <p th:if="${book.description != null and !book.description.isBlank()}"
+               th:text="${book.description}" style="color:var(--ink-soft); white-space:pre-line;">Description</p>
+            <p th:unless="${book.description != null and !book.description.isBlank()}"
+               class="muted">No synopsis has been provided for this edition.</p>
+
+            <div sec:authorize="isAuthenticated()" class="actions">
+                <form th:if="${!alreadyBorrowed and (book.availableQuantity > 0 or alreadyReserved)}"
+                      th:action="@{/books/{id}/borrow(id=${book.id})}" method="post" class="inline">
+                    <button class="btn primary" type="submit">Borrow this book</button>
+                </form>
+
+                <form th:if="${!alreadyBorrowed and !alreadyReserved}"
+                      th:action="@{/books/{id}/reserve(id=${book.id})}" method="post" class="inline">
+                    <button class="btn secondary" type="submit"
+                            th:text="${book.availableQuantity > 0 ? 'Hold for pickup (' + pickupDays + ' days)' : 'Join reservation queue'}">Reserve</button>
+                </form>
+
+                <a sec:authorize="hasRole('ADMIN')" class="btn secondary"
+                   th:href="@{/admin/books/{id}/edit(id=${book.id})}">Edit book</a>
+            </div>
+
+            <div sec:authorize="isAuthenticated()" class="policy-note" th:if="${alreadyBorrowed}">
+                You currently have an active loan for this book. Check your <a th:href="@{/dashboard}">dashboard</a> for the due date.
+            </div>
+            <div sec:authorize="isAuthenticated()" class="policy-note" th:if="${!alreadyBorrowed and alreadyReserved}">
+                You already have an active reservation for this title. You can view its status or cancel it from your <a th:href="@{/dashboard}">dashboard</a>.
+            </div>
+            <div sec:authorize="isAuthenticated()" class="policy-note"
+                 th:if="${!alreadyBorrowed and !alreadyReserved and activeBorrowCount >= maxActiveBooks}">
+                You have reached the maximum of <strong th:text="${maxActiveBooks}">3</strong> active borrowed books. Return a book before borrowing another.
+            </div>
+
+            <div sec:authorize="isAnonymous()" class="policy-note">
+                <a th:href="@{/login}">Sign in</a> or <a th:href="@{/register}">create an account</a> to borrow or reserve this title.
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

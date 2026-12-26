@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Home')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('home')}"></header>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="hero">
+        <div>
+            <p class="eyebrow">Digital Campus Library</p>
+            <h1>Discover your next <span>essential read.</span></h1>
+            <p class="lead">Browse the catalogue by title, author, ISBN, or category. Borrow available copies, join reservation queues, and track due dates in one quiet, organised place.</p>
+            <div class="actions">
+                <a class="btn primary" th:href="@{/books}">Explore catalogue</a>
+                <a sec:authorize="isAnonymous()" class="btn secondary" th:href="@{/register}">Create member account</a>
+                <a sec:authorize="isAuthenticated()" class="btn secondary" th:href="@{/dashboard}">Open dashboard</a>
+            </div>
+            <div class="hero-metrics">
+                <div class="hero-metric">
+                    <strong th:text="${totalBooks}">0</strong>
+                    <span>Catalogued titles</span>
+                </div>
+                <div class="hero-metric">
+                    <strong th:text="${totalCategories}">0</strong>
+                    <span>Subject categories</span>
+                </div>
+                <div class="hero-metric">
+                    <strong th:text="${borrowDays + ' days'}">14 days</strong>
+                    <span>Standard loan period</span>
+                </div>
+                <div class="hero-metric">
+                    <strong th:text="${maxActiveBooks + ' books'}">3 books</strong>
+                    <span>Active borrowing limit</span>
+                </div>
+            </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+            <div class="book-stack">
+                <div class="book-stack-top">LibraDesk Collection</div>
+                <div>
+                    <strong>Read.<br>Learn.<br>Return.</strong>
+                    <small>Thoughtful circulation for modern libraries.</small>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section-head">
+        <div>
+            <p class="eyebrow">Recently Added</p>
+            <h2>Explore the collection</h2>
+        </div>
+        <a class="text-link" th:href="@{/books}">View full catalogue →</a>
+    </section>
+
+    <div class="book-grid" th:if="${!#lists.isEmpty(books)}">
+        <article class="book-card" th:each="book : ${books}">
+            <div class="cover">
+                <img th:if="${book.coverImageUrl != null and !book.coverImageUrl.isBlank()}"
+                     th:src="${book.coverImageUrl}" th:alt="${'Cover of ' + book.title}" data-cover-img>
+                <div class="cover-fallback"
+                     th:classappend="${book.coverImageUrl != null and !book.coverImageUrl.isBlank()} ? ' hidden' : ''">
+                    <span th:text="${#strings.toUpperCase(#strings.substring(book.title, 0, 1))}">B</span>
+                </div>
+            </div>
+            <div class="book-card-body">
+                <div class="book-cat" th:text="${book.category.name}">Category</div>
+                <h3 th:text="${book.title}">Book title</h3>
+                <p class="book-author" th:text="${book.author}">Author</p>
+                <div class="book-meta">
+                    <span class="pill"
+                          th:classappend="${book.availableQuantity > 0} ? ' ok' : ' warn'"
+                          th:text="${book.availableQuantity > 0 ? book.availableQuantity + ' available' : 'Waitlist'}">Available</span>
+                    <a class="text-link" th:href="@{/books/{id}(id=${book.id})}">Details →</a>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <div class="empty-state" th:if="${#lists.isEmpty(books)}">
+        <p>The catalogue does not have any books yet.</p>
+        <a sec:authorize="hasRole('ADMIN')" class="btn primary" th:href="@{/admin/books/new}">Add the first book</a>
+        <a sec:authorize="!hasRole('ADMIN')" class="btn secondary" th:href="@{/contact}">Contact the library</a>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

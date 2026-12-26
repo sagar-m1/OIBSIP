@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Contact')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('contact')}"></header>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="auth-card wide">
+        <p class="eyebrow">We Are Here To Help</p>
+        <h1>Contact the library</h1>
+        <p class="muted">Have a question about a book, borrowing limits, or your account? Send us a message and our librarians will respond.</p>
+
+        <form th:action="@{/contact}" th:object="${contactMessage}" method="post">
+            <div class="form-grid">
+                <label>Your name
+                    <input th:field="*{name}" placeholder="Full name" maxlength="120" required>
+                    <small class="field-error" th:errors="*{name}"></small>
+                </label>
+                <label>Email address
+                    <input type="email" th:field="*{email}" placeholder="you@example.edu" maxlength="180" required>
+                    <small class="field-error" th:errors="*{email}"></small>
+                </label>
+                <label class="span-2">Subject
+                    <input th:field="*{subject}" placeholder="How can we help?" maxlength="180" required>
+                    <small class="field-error" th:errors="*{subject}"></small>
+                </label>
+                <label class="span-2">Message
+                    <textarea th:field="*{message}" rows="5" maxlength="3000" placeholder="Share the details of your inquiry..." required></textarea>
+                    <small class="field-error" th:errors="*{message}"></small>
+                </label>
+            </div>
+            <button class="btn primary full" type="submit">Send message</button>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

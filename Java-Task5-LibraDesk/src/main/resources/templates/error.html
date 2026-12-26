@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Notice')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('')}"></header>
+
+<main class="container">
+    <section class="auth-card wide">
+        <p class="eyebrow" th:text="${status != null ? status : 'Request could not be completed'}">Error</p>
+        <h1>Let's try that again.</h1>
+        <p class="muted" th:text="${message != null ? message : 'An unexpected error occurred. Please try again.'}">
+            Something went wrong.
+        </p>
+        <div class="actions">
+            <a sec:authorize="isAuthenticated()" class="btn primary" th:href="@{/dashboard}">Go to dashboard</a>
+            <a class="btn secondary" th:href="@{/books}">Browse catalogue</a>
+            <a class="btn secondary" th:href="@{/}">Home</a>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

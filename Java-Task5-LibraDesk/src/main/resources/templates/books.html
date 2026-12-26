@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Book Catalogue')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('books')}"></header>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="page-heading-row page-heading">
+        <div>
+            <p class="eyebrow">Library Collection</p>
+            <h1>Book catalogue</h1>
+            <p class="muted" style="margin:0;">Search by title, author, ISBN, or filter by subject category.</p>
+        </div>
+        <a sec:authorize="hasRole('ADMIN')" class="btn primary" th:href="@{/admin/books/new}">Add new book</a>
+    </div>
+
+    <form class="search-bar" th:action="@{/books}" method="get" role="search">
+        <input type="text" name="q" th:value="${q}" placeholder="Search title, author, or ISBN..." aria-label="Search books">
+        <select name="categoryId" aria-label="Filter by category">
+            <option value="">All categories</option>
+            <option th:each="c : ${categories}"
+                    th:value="${c.id}"
+                    th:text="${c.name}"
+                    th:selected="${categoryId != null and categoryId == c.id}">Category</option>
+        </select>
+        <button class="btn primary" type="submit">Search</button>
+        <a class="btn secondary" th:if="${(q != null and !q.isBlank()) or categoryId != null}" th:href="@{/books}">Clear</a>
+    </form>
+
+    <p class="muted small-text" style="margin: 0 0 16px;"
+       th:text="${#lists.size(books) + (#lists.size(books) == 1 ? ' book found' : ' books found')}">0 books found</p>
+
+    <div class="book-grid" th:if="${!#lists.isEmpty(books)}">
+        <article class="book-card" th:each="book : ${books}">
+            <div class="cover">
+                <img th:if="${book.coverImageUrl != null and !book.coverImageUrl.isBlank()}"
+                     th:src="${book.coverImageUrl}" th:alt="${'Cover of ' + book.title}" data-cover-img>
+                <div class="cover-fallback"
+                     th:classappend="${book.coverImageUrl != null and !book.coverImageUrl.isBlank()} ? ' hidden' : ''">
+                    <span th:text="${#strings.toUpperCase(#strings.substring(book.title, 0, 1))}">B</span>
+                </div>
+            </div>
+            <div class="book-card-body">
+                <div class="book-cat" th:text="${book.category.name}">Category</div>
+                <h3 th:text="${book.title}">Title</h3>
+                <p class="book-author" th:text="${book.author}">Author</p>
+                <div class="book-meta">
+                    <span class="pill"
+                          th:classappend="${book.availableQuantity > 0} ? ' ok' : ' warn'"
+                          th:text="${book.availableQuantity > 0 ? book.availableQuantity + ' of ' + book.totalQuantity + ' free' : 'All copies out'}">Available</span>
+                </div>
+                <div class="book-actions">
+                    <a class="btn secondary small" th:href="@{/books/{id}(id=${book.id})}">View details</a>
+                    <a sec:authorize="hasRole('ADMIN')" class="text-link small-text"
+                       th:href="@{/admin/books/{id}/edit(id=${book.id})}">Edit</a>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <div class="empty-state" th:if="${#lists.isEmpty(books)}">
+        <p th:if="${(q != null and !q.isBlank()) or categoryId != null}">No books match your search or category filter.</p>
+        <p th:unless="${(q != null and !q.isBlank()) or categoryId != null}">No books have been added to the catalogue yet.</p>
+        <div class="actions" style="justify-content:center; margin-top:8px;">
+            <a class="btn secondary" th:if="${(q != null and !q.isBlank()) or categoryId != null}" th:href="@{/books}">Show all books</a>
+            <a sec:authorize="hasRole('ADMIN')" class="btn primary" th:href="@{/admin/books/new}">Add a book</a>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

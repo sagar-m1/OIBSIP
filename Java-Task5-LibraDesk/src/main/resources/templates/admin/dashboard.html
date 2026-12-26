@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Admin Dashboard')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('admin')}"></header>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="page-heading-row page-heading">
+        <div>
+            <p class="eyebrow">Library Administration</p>
+            <h1>Admin dashboard</h1>
+            <p class="muted" style="margin:0;">Manage catalogue titles, categories, loans, reservations, fines, members, and inquiries.</p>
+        </div>
+        <div class="actions" style="margin-top:0;">
+            <a class="btn secondary" th:href="@{/admin/categories}">Manage categories</a>
+            <a class="btn primary" th:href="@{/admin/books/new}">Add book</a>
+        </div>
+    </div>
+
+    <nav class="jump-nav" aria-label="Dashboard sections">
+        <a href="#books">Books</a>
+        <a href="#borrowings">Borrowings</a>
+        <a href="#reservations">Reservations</a>
+        <a href="#fines">Fines</a>
+        <a href="#members">Members</a>
+        <a href="#messages">Messages</a>
+        <a href="#categories">Categories</a>
+    </nav>
+
+    <div class="stats">
+        <div class="stat">
+            <span>Books in catalogue</span>
+            <strong th:text="${#lists.size(books)}">0</strong>
+            <small th:text="${#lists.size(categories) + ' categories'}">0 categories</small>
+        </div>
+        <div class="stat">
+            <span>Active loans</span>
+            <strong th:text="${activeLoansCount}">0</strong>
+            <small th:text="${#lists.size(borrowings) + ' total records'}">0 total</small>
+        </div>
+        <div class="stat">
+            <span>Open reservations</span>
+            <strong th:text="${openReservationsCount}">0</strong>
+            <small th:text="${#lists.size(users) + ' registered accounts'}">0 accounts</small>
+        </div>
+        <div class="stat">
+            <span>Unpaid fines</span>
+            <strong th:text="${'₹' + #numbers.formatDecimal(unpaidFineTotal, 1, 2)}">₹0.00</strong>
+            <small th:text="${openMessagesCount + ' open messages'}">0 open messages</small>
+        </div>
+    </div>
+
+    <!-- Books -->
+    <section class="panel" id="books">
+        <div class="section-head">
+            <h2>Book collection</h2>
+            <a class="btn primary small" th:href="@{/admin/books/new}">Add book</a>
+        </div>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(books)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Author</th>
+                    <th>Category</th>
+                    <th>ISBN</th>
+                    <th>Stock</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="b : ${books}">
+                    <td><a th:href="@{/books/{id}(id=${b.id})}" th:text="${b.title}">Title</a></td>
+                    <td th:text="${b.author}">Author</td>
+                    <td th:text="${b.category.name}">Category</td>
+                    <td class="mono" th:text="${b.isbn}">ISBN</td>
+                    <td>
+                        <span class="pill"
+                              th:classappend="${b.availableQuantity > 0} ? ' ok' : ' warn'"
+                              th:text="${b.availableQuantity + ' / ' + b.totalQuantity}">0 / 0</span>
+                    </td>
+                    <td>
+                        <div class="cell-actions">
+                            <a class="text-link small-text" th:href="@{/admin/books/{id}/edit(id=${b.id})}">Edit</a>
+                            <form class="inline" th:action="@{/admin/books/{id}/delete(id=${b.id})}" method="post"
+                                  data-confirm="Delete this book permanently? Books with loan or reservation history cannot be deleted.">
+                                <button class="link-button danger-text small-text" type="submit">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(books)}">
+            <p>No books added yet.</p>
+            <a class="btn primary small" th:href="@{/admin/books/new}">Add your first book</a>
+        </div>
+    </section>
+
+    <!-- Borrowings -->
+    <section class="panel" id="borrowings">
+        <h2>Borrowings</h2>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(borrowings)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Member</th>
+                    <th>Book</th>
+                    <th>Issued</th>
+                    <th>Due</th>
+                    <th>Returned</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${borrowings}">
+                    <td th:text="${r.user.name}">Member</td>
+                    <td th:text="${r.book.title}">Book</td>
+                    <td th:text="${#temporals.format(r.issueDate, 'dd MMM yyyy')}">-</td>
+                    <td th:text="${#temporals.format(r.dueDate, 'dd MMM yyyy')}">-</td>
+                    <td th:text="${r.returnDate != null ? #temporals.format(r.returnDate, 'dd MMM yyyy') : '—'}">—</td>
+                    <td>
+                        <span class="pill danger" th:if="${r.status.name() == 'ACTIVE' and r.dueDate.isBefore(today)}">Overdue</span>
+                        <span class="pill ok" th:if="${r.status.name() == 'ACTIVE' and !r.dueDate.isBefore(today)}">Active</span>
+                        <span class="pill neutral" th:if="${r.status.name() == 'RETURNED'}">Returned</span>
+                    </td>
+                    <td>
+                        <form th:if="${r.status.name() == 'ACTIVE'}"
+                              th:action="@{/admin/borrowings/{id}/return(id=${r.id})}" method="post" class="inline"
+                              data-confirm="Mark this book as returned? Any overdue fine will be calculated automatically.">
+                            <button class="btn small primary" type="submit">Mark returned</button>
+                        </form>
+                        <span class="muted small-text" th:unless="${r.status.name() == 'ACTIVE'}">—</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(borrowings)}">
+            <p>No borrowing records yet.</p>
+        </div>
+    </section>
+
+    <!-- Reservations -->
+    <section class="panel" id="reservations">
+        <h2>Reservations &amp; queue</h2>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(reservations)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Member</th>
+                    <th>Book</th>
+                    <th>Reserved on</th>
+                    <th>Pickup expires</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${reservations}">
+                    <td th:text="${r.user.name}">Member</td>
+                    <td th:text="${r.book.title}">Book</td>
+                    <td th:text="${#temporals.format(r.reservationDate, 'dd MMM yyyy')}">-</td>
+                    <td>
+                        <span th:if="${r.expiresAt != null}" th:text="${#temporals.format(r.expiresAt, 'dd MMM yyyy, hh:mm a')}">-</span>
+                        <span th:unless="${r.expiresAt != null}" class="muted">—</span>
+                    </td>
+                    <td>
+                        <span class="pill ok" th:if="${r.status.name() == 'READY_FOR_PICKUP'}">Ready for pickup</span>
+                        <span class="pill warn" th:if="${r.status.name() == 'PENDING'}">In queue</span>
+                        <span class="pill info" th:if="${r.status.name() == 'FULFILLED'}">Fulfilled</span>
+                        <span class="pill neutral" th:if="${r.status.name() == 'CANCELLED'}">Cancelled</span>
+                        <span class="pill danger" th:if="${r.status.name() == 'EXPIRED'}">Expired</span>
+                    </td>
+                    <td>
+                        <form th:if="${r.status.name() == 'PENDING' or r.status.name() == 'READY_FOR_PICKUP'}"
+                              th:action="@{/reservations/{id}/cancel(id=${r.id})}" method="post" class="inline"
+                              data-confirm="Cancel this reservation? If a copy is held, it will be offered to the next member in queue.">
+                            <button class="btn small danger" type="submit">Cancel</button>
+                        </form>
+                        <span class="muted small-text"
+                              th:if="${r.status.name() != 'PENDING' and r.status.name() != 'READY_FOR_PICKUP'}">—</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(reservations)}">
+            <p>No reservations yet.</p>
+        </div>
+    </section>
+
+    <!-- Fines -->
+    <section class="panel" id="fines">
+        <h2>Fines</h2>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(fines)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Member</th>
+                    <th>Book</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Paid on</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="f : ${fines}">
+                    <td th:text="${f.user.name}">Member</td>
+                    <td th:text="${f.borrowRecord.book.title}">Book</td>
+                    <td th:text="${'₹' + #numbers.formatDecimal(f.amount, 1, 2)}">₹0.00</td>
+                    <td>
+                        <span class="pill danger" th:if="${f.status.name() == 'UNPAID'}">Unpaid</span>
+                        <span class="pill ok" th:if="${f.status.name() == 'PAID'}">Paid</span>
+                    </td>
+                    <td>
+                        <span th:if="${f.paidAt != null}" th:text="${#temporals.format(f.paidAt, 'dd MMM yyyy, hh:mm a')}">-</span>
+                        <span th:unless="${f.paidAt != null}" class="muted">—</span>
+                    </td>
+                    <td>
+                        <form th:if="${f.status.name() == 'UNPAID'}"
+                              th:action="@{/admin/fines/{id}/paid(id=${f.id})}" method="post" class="inline"
+                              data-confirm="Mark this fine as paid?">
+                            <button class="btn small primary" type="submit">Mark paid</button>
+                        </form>
+                        <span class="muted small-text" th:unless="${f.status.name() == 'UNPAID'}">—</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(fines)}">
+            <p>No fines recorded.</p>
+        </div>
+    </section>
+
+    <!-- Members -->
+    <section class="panel" id="members">
+        <h2>Members &amp; staff</h2>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(users)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Account</th>
+                    <th>Joined</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="u : ${users}">
+                    <td th:text="${u.name}">Name</td>
+                    <td th:text="${u.email}">Email</td>
+                    <td>
+                        <span class="pill info" th:if="${u.role.name() == 'ADMIN'}">Administrator</span>
+                        <span class="pill neutral" th:if="${u.role.name() == 'USER'}">Member</span>
+                    </td>
+                    <td>
+                        <span class="pill ok" th:if="${u.enabled}">Active</span>
+                        <span class="pill danger" th:unless="${u.enabled}">Disabled</span>
+                    </td>
+                    <td th:text="${u.createdAt != null ? #temporals.format(u.createdAt, 'dd MMM yyyy') : '—'}">-</td>
+                    <td>
+                        <form th:if="${u.email != currentAdminEmail and u.role.name() != 'ADMIN'}"
+                              th:action="@{/admin/users/{id}/status(id=${u.id})}" method="post" class="inline"
+                              th:attr="data-confirm=${u.enabled ? 'Disable this member account? They will not be able to sign in or borrow books.' : 'Re-enable this member account?'}">
+                            <input type="hidden" name="enabled" th:value="${!u.enabled}">
+                            <button class="btn small"
+                                    th:classappend="${u.enabled} ? ' danger' : ' primary'"
+                                    type="submit"
+                                    th:text="${u.enabled ? 'Disable' : 'Enable'}">Toggle</button>
+                        </form>
+                        <span class="muted small-text" th:if="${u.email == currentAdminEmail}">You</span>
+                        <span class="muted small-text" th:if="${u.email != currentAdminEmail and u.role.name() == 'ADMIN'}">—</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Messages -->
+    <section class="panel" id="messages">
+        <h2>Contact messages</h2>
+        <div th:if="${!#lists.isEmpty(messages)}">
+            <article class="message-card" th:each="m : ${messages}">
+                <div class="message-head">
+                    <div>
+                        <strong th:text="${m.subject}">Subject</strong>
+                        <div class="muted small-text"
+                             th:text="${m.name + ' · ' + m.email + ' · ' + #temporals.format(m.createdAt, 'dd MMM yyyy, hh:mm a')}">Sender</div>
+                    </div>
+                    <span class="pill warn" th:if="${m.status.name() == 'OPEN'}">Open</span>
+                    <span class="pill info" th:if="${m.status.name() == 'IN_PROGRESS'}">In progress</span>
+                    <span class="pill ok" th:if="${m.status.name() == 'RESOLVED'}">Resolved</span>
+                </div>
+
+                <p class="message-body" th:text="${m.message}">Message body</p>
+
+                <div class="admin-reply-box" th:if="${m.adminReply != null and !m.adminReply.isBlank()}">
+                    <strong>Admin reply</strong>
+                    <span class="muted small-text" th:if="${m.repliedAt != null}"
+                          th:text="${' · ' + #temporals.format(m.repliedAt, 'dd MMM yyyy, hh:mm a')}"></span>
+                    <p style="margin:4px 0 0; white-space:pre-line;" th:text="${m.adminReply}"></p>
+                </div>
+
+                <div class="reply-controls">
+                    <form th:action="@{/admin/messages/{id}/reply(id=${m.id})}" method="post" class="reply-form">
+                        <input name="reply" placeholder="Write or update reply..." maxlength="3000" required
+                               th:value="${m.adminReply}">
+                        <button class="btn primary small" type="submit">Save reply</button>
+                    </form>
+                    <form th:action="@{/admin/messages/{id}/status(id=${m.id})}" method="post" class="status-form">
+                        <select name="status" aria-label="Message status">
+                            <option th:each="s : ${messageStatuses}"
+                                    th:value="${s}"
+                                    th:selected="${m.status == s}"
+                                    th:text="${s.name() == 'OPEN' ? 'Open' : (s.name() == 'IN_PROGRESS' ? 'In progress' : 'Resolved')}">Status</option>
+                        </select>
+                        <button class="btn secondary small" type="submit">Update status</button>
+                    </form>
+                </div>
+            </article>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(messages)}">
+            <p>No contact messages have been received yet.</p>
+        </div>
+    </section>
+
+    <!-- Categories -->
+    <section class="panel" id="categories">
+        <div class="section-head">
+            <h2>Book categories</h2>
+            <a class="text-link" th:href="@{/admin/categories}">Manage all categories →</a>
+        </div>
+        <form th:action="@{/admin/categories}" th:object="${category}" method="post" class="reply-controls" style="margin-top:0;">
+            <input th:field="*{name}" placeholder="New category name" maxlength="100" required style="max-width:240px;">
+            <input th:field="*{description}" placeholder="Short description (optional)" maxlength="500" style="flex:1; min-width:200px;">
+            <button class="btn primary small" type="submit">Add category</button>
+        </form>
+        <div class="category-chip-grid" th:if="${!#lists.isEmpty(categories)}">
+            <span class="count-chip" th:each="c : ${categories}" th:text="${c.name}">Category</span>
+        </div>
+        <p class="muted small-text" th:if="${#lists.isEmpty(categories)}" style="margin-top:12px;">
+            No categories yet. Add one above before creating books.
+        </p>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

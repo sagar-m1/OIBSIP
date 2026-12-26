@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Member Dashboard')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('dashboard')}"></header>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="page-heading-row page-heading">
+        <div>
+            <p class="eyebrow">Member Workspace</p>
+            <h1>Welcome, <span th:text="${user.name}">Reader</span></h1>
+            <p class="muted" style="margin:0;">Track your active loans, pickup holds, borrowing history, and fines.</p>
+        </div>
+        <a class="btn primary" th:href="@{/books}">Browse catalogue</a>
+    </div>
+
+    <div class="stats">
+        <div class="stat">
+            <span>Active loans</span>
+            <strong th:text="${#lists.size(activeBorrowings) + ' / ' + maxActiveBooks}">0 / 3</strong>
+            <small>Borrowing allowance</small>
+        </div>
+        <div class="stat">
+            <span>Reservations</span>
+            <strong th:text="${#lists.size(reservations.?[status.name() == 'PENDING' or status.name() == 'READY_FOR_PICKUP'])}">0</strong>
+            <small>Active holds &amp; queue</small>
+        </div>
+        <div class="stat">
+            <span>Unpaid fines</span>
+            <strong th:text="${'₹' + #numbers.formatDecimal(unpaidFineTotal, 1, 2)}">₹0.00</strong>
+            <small th:text="${'Late fee: ₹' + #numbers.formatDecimal(finePerDay, 1, 2) + '/day'}">Late fee</small>
+        </div>
+        <div class="stat">
+            <span>Returned books</span>
+            <strong th:text="${#lists.size(returnedBorrowings)}">0</strong>
+            <small>Completed loans</small>
+        </div>
+    </div>
+
+    <section class="panel">
+        <h2>Current borrowings</h2>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(activeBorrowings)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Book</th>
+                    <th>Issued</th>
+                    <th>Due date</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${activeBorrowings}">
+                    <td><a th:href="@{/books/{id}(id=${r.book.id})}" th:text="${r.book.title}">Book</a></td>
+                    <td th:text="${#temporals.format(r.issueDate, 'dd MMM yyyy')}">-</td>
+                    <td th:text="${#temporals.format(r.dueDate, 'dd MMM yyyy')}">-</td>
+                    <td>
+                        <span class="pill danger" th:if="${r.dueDate.isBefore(today)}">Overdue</span>
+                        <span class="pill ok" th:unless="${r.dueDate.isBefore(today)}">Active loan</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(activeBorrowings)}">
+            <p>You have no books currently checked out.</p>
+            <a class="btn secondary small" th:href="@{/books}">Find a book to borrow</a>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Reservations &amp; holds</h2>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(reservations)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Book</th>
+                    <th>Reserved on</th>
+                    <th>Pickup expires</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${reservations}">
+                    <td><a th:href="@{/books/{id}(id=${r.book.id})}" th:text="${r.book.title}">Book</a></td>
+                    <td th:text="${#temporals.format(r.reservationDate, 'dd MMM yyyy')}">-</td>
+                    <td>
+                        <span th:if="${r.expiresAt != null}" th:text="${#temporals.format(r.expiresAt, 'dd MMM yyyy, hh:mm a')}">-</span>
+                        <span th:unless="${r.expiresAt != null}" class="muted">—</span>
+                    </td>
+                    <td>
+                        <span class="pill ok" th:if="${r.status.name() == 'READY_FOR_PICKUP'}">Ready for pickup</span>
+                        <span class="pill warn" th:if="${r.status.name() == 'PENDING'}">In queue</span>
+                        <span class="pill info" th:if="${r.status.name() == 'FULFILLED'}">Fulfilled</span>
+                        <span class="pill neutral" th:if="${r.status.name() == 'CANCELLED'}">Cancelled</span>
+                        <span class="pill danger" th:if="${r.status.name() == 'EXPIRED'}">Expired</span>
+                    </td>
+                    <td>
+                        <div class="cell-actions">
+                            <a th:if="${r.status.name() == 'READY_FOR_PICKUP'}"
+                               class="btn primary small" th:href="@{/books/{id}(id=${r.book.id})}">Borrow now</a>
+                            <form th:if="${r.status.name() == 'PENDING' or r.status.name() == 'READY_FOR_PICKUP'}"
+                                  th:action="@{/reservations/{id}/cancel(id=${r.id})}" method="post" class="inline"
+                                  data-confirm="Cancel this reservation?">
+                                <button class="btn danger small" type="submit">Cancel</button>
+                            </form>
+                            <span class="muted small-text"
+                                  th:if="${r.status.name() != 'PENDING' and r.status.name() != 'READY_FOR_PICKUP'}">—</span>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(reservations)}">
+            <p>You have no reservations at the moment.</p>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Fines</h2>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(fines)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Book</th>
+                    <th>Due date</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Paid on</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="f : ${fines}">
+                    <td th:text="${f.borrowRecord.book.title}">Book</td>
+                    <td th:text="${#temporals.format(f.borrowRecord.dueDate, 'dd MMM yyyy')}">-</td>
+                    <td th:text="${'₹' + #numbers.formatDecimal(f.amount, 1, 2)}">₹0.00</td>
+                    <td>
+                        <span class="pill danger" th:if="${f.status.name() == 'UNPAID'}">Unpaid</span>
+                        <span class="pill ok" th:if="${f.status.name() == 'PAID'}">Paid</span>
+                    </td>
+                    <td>
+                        <span th:if="${f.paidAt != null}" th:text="${#temporals.format(f.paidAt, 'dd MMM yyyy, hh:mm a')}">-</span>
+                        <span th:unless="${f.paidAt != null}" class="muted">Pay at library desk</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(fines)}">
+            <p>No fines on your account. Thank you for returning books on time.</p>
+        </div>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(returnedBorrowings)}">
+        <h2>Borrowing history</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Book</th>
+                    <th>Issued</th>
+                    <th>Due date</th>
+                    <th>Returned</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${returnedBorrowings}">
+                    <td><a th:href="@{/books/{id}(id=${r.book.id})}" th:text="${r.book.title}">Book</a></td>
+                    <td th:text="${#temporals.format(r.issueDate, 'dd MMM yyyy')}">-</td>
+                    <td th:text="${#temporals.format(r.dueDate, 'dd MMM yyyy')}">-</td>
+                    <td th:text="${r.returnDate != null ? #temporals.format(r.returnDate, 'dd MMM yyyy') : '—'}">-</td>
+                    <td><span class="pill neutral">Returned</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

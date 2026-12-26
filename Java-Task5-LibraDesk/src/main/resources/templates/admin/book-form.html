@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${editing ? 'Edit Book' : 'Add a Book'})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('admin')}"></header>
+
+<main class="container narrow">
+    <div class="breadcrumbs">
+        <a th:href="@{/admin}">Admin</a>
+        <span>/</span>
+        <span th:text="${editing ? 'Edit book' : 'Add book'}">Add book</span>
+    </div>
+
+    <div class="page-heading">
+        <p class="eyebrow">Collection Management</p>
+        <h1 th:text="${editing ? 'Edit book details' : 'Add a book'}">Add a book</h1>
+        <p class="muted">Provide accurate bibliographic details so readers can find and borrow the right edition.</p>
+    </div>
+
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="flash warn" role="alert" th:if="${#lists.isEmpty(categories)}">
+        No categories are available yet. Please
+        <a th:href="@{/admin/categories}">create a category</a>
+        before adding a book.
+    </div>
+
+    <section class="panel form-panel">
+        <form th:action="@{${formAction}}" th:object="${book}" method="post" class="form-grid">
+            <label class="span-2">Book title
+                <input th:field="*{title}" placeholder="e.g. Clean Code" required maxlength="180">
+                <small class="field-error" th:errors="*{title}"></small>
+            </label>
+
+            <label>Author
+                <input th:field="*{author}" placeholder="Author name" required maxlength="120">
+                <small class="field-error" th:errors="*{author}"></small>
+            </label>
+
+            <label>ISBN
+                <input th:field="*{isbn}" placeholder="e.g. 978-0132350884" required maxlength="30">
+                <small class="field-error" th:errors="*{isbn}"></small>
+            </label>
+
+            <label class="span-2">Category
+                <select name="categoryId" required th:disabled="${#lists.isEmpty(categories)}">
+                    <option value="">Choose a category</option>
+                    <option th:each="c : ${categories}"
+                            th:value="${c.id}"
+                            th:text="${c.name}"
+                            th:selected="${selectedCategoryId != null and selectedCategoryId == c.id}"></option>
+                </select>
+                <small class="field-error" th:errors="*{category}"></small>
+                <small class="field-hint">
+                    Need a different subject? <a th:href="@{/admin/categories}">Create or manage categories</a>.
+                </small>
+            </label>
+
+            <label>Total copies
+                <input type="number"
+                       th:min="${allocatedCopies > 0 ? allocatedCopies : 1}"
+                       max="100000"
+                       th:field="*{totalQuantity}"
+                       required>
+                <small class="field-hint" th:if="${editing and allocatedCopies > 0}"
+                       th:text="${allocatedCopies + ' copy/copies currently borrowed or reserved for pickup.'}"></small>
+                <small class="field-error" th:errors="*{totalQuantity}"></small>
+            </label>
+
+            <label>Cover image URL <span class="muted">(optional)</span>
+                <input type="url" th:field="*{coverImageUrl}" placeholder="https://..." maxlength="500">
+                <small class="field-hint">Leave blank to use LibraDesk's generated monogram cover.</small>
+                <small class="field-error" th:errors="*{coverImageUrl}"></small>
+            </label>
+
+            <label class="span-2">Description <span class="muted">(optional)</span>
+                <textarea th:field="*{description}" rows="5" maxlength="2000"
+                          placeholder="A short summary to help readers decide..."></textarea>
+                <small class="field-error" th:errors="*{description}"></small>
+            </label>
+
+            <div class="span-2 form-actions">
+                <a class="btn secondary" th:href="@{/admin#books}">Cancel</a>
+                <button class="btn primary" type="submit"
+                        th:disabled="${#lists.isEmpty(categories)}"
+                        th:text="${editing ? 'Save changes' : 'Add to collection'}">Save book</button>
+            </div>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

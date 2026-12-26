@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Manage Categories')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('categories')}"></header>
+
+<main class="container narrow">
+    <div class="breadcrumbs">
+        <a th:href="@{/admin}">Admin</a>
+        <span>/</span>
+        <span>Categories</span>
+    </div>
+
+    <div class="page-heading">
+        <p class="eyebrow">Catalogue Settings</p>
+        <h1>Book categories</h1>
+        <p class="muted">Organise the collection so readers can browse and filter titles effortlessly.</p>
+    </div>
+
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <section class="panel">
+        <h2>Create a category</h2>
+        <form th:action="@{/admin/categories}" th:object="${category}" method="post" class="stack-form">
+            <label>Category name
+                <input th:field="*{name}" placeholder="e.g. Web Development" maxlength="100" required>
+                <small class="field-error" th:errors="*{name}"></small>
+            </label>
+            <label>Description <span class="muted">(optional)</span>
+                <textarea th:field="*{description}" rows="3" maxlength="500"
+                          placeholder="What kind of books belong in this category?"></textarea>
+                <small class="field-error" th:errors="*{description}"></small>
+            </label>
+            <div class="actions" style="margin-top:12px;">
+                <button class="btn primary" type="submit">Add category</button>
+                <a class="btn secondary" th:href="@{/admin/books/new}">Add a book</a>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel">
+        <div class="section-head">
+            <div>
+                <p class="eyebrow">Available Options</p>
+                <h2>Existing categories</h2>
+            </div>
+            <span class="count-chip"
+                  th:text="${#lists.size(categories) + (#lists.size(categories) == 1 ? ' category' : ' categories')}">0 categories</span>
+        </div>
+
+        <div class="category-list" th:if="${!#lists.isEmpty(categories)}">
+            <article class="category-row" th:each="c : ${categories}">
+                <div>
+                    <strong th:text="${c.name}">Category</strong>
+                    <p class="muted"
+                       th:text="${c.description != null and !c.description.isBlank() ? c.description : 'No description added'}"></p>
+                    <p class="small-text muted"
+                       th:text="${(categoryBookCounts.get(c.id) ?: 0) + ((categoryBookCounts.get(c.id) ?: 0) == 1 ? ' book' : ' books')}"></p>
+                </div>
+                <form th:if="${(categoryBookCounts.get(c.id) ?: 0) == 0}"
+                      th:action="@{/admin/categories/{id}/delete(id=${c.id})}" method="post" class="inline"
+                      data-confirm="Delete this unused category?">
+                    <button class="link-button danger-text small-text" type="submit">Delete</button>
+                </form>
+            </article>
+        </div>
+
+        <div class="empty-state" th:if="${#lists.isEmpty(categories)}">
+            <p>No categories exist yet. Create your first category above so books can be assigned to it.</p>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
